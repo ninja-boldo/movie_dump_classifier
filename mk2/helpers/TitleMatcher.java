@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Scanner;
 
+import mk2.helpers.MovieEntry;
+
 public class TitleMatcher {
     public static void main(String[] args) {
         String dbPath = "/Users/bennetjollenbeck/Desktop/programming/small_projects/automation/save_tv_auto/mk2/app/src/main/java/title.akas.tsv";
@@ -32,13 +34,13 @@ public class TitleMatcher {
                 break;
 
             t0 = System.currentTimeMillis();
-            String imdbId = matchTitleFuzzy(input, db, ratings);
+            MovieEntry entry = matchTitleFuzzy(input, db, ratings);
             System.out.printf("search done in %.1fs%n", (System.currentTimeMillis() - t0) / 1000.0);
 
-            if (imdbId.isEmpty()) {
+            if (entry.imdbId().isEmpty()) {
                 System.out.println("couldn't find matching title");
             } else {
-                System.out.println("got this imdbId: " + imdbId);
+                System.out.println("got this imdbId: " + entry.imdbId());
             }
         }
         scanner.close();
@@ -98,9 +100,15 @@ public class TitleMatcher {
         return db.subList(left, right);
     }
 
-    public static String matchTitleFuzzy(String titleMessy, List<MovieEntry> movieInventory,
+    public static MovieEntry matchTitleFuzzy(String titleMessy, List<MovieEntry> movieInventory,
             Map<String, int[]> ratings) {
+
         String title = preprocessTitle(titleMessy);
+
+        if (title.strip().isEmpty()) {
+            return new MovieEntry("", "");
+        }
+        
         String[] titleChunks = title.split(" ");
         List<MovieEntry> subEntries = getSubsetForString(movieInventory, titleChunks[0]);
 
@@ -108,20 +116,20 @@ public class TitleMatcher {
         for (MovieEntry entry : subEntries) {
             if (entry.title().contains(title)) {
                 hits.add(entry);
-                System.out.println("imdb id: " + entry.imdbId() + " title: " + entry.title());
             }
         }
 
         if (hits.isEmpty())
-            return "";
+            return new MovieEntry("", "");
         if (hits.size() == 1)
-            return hits.get(0).imdbId();
+            return hits.get(0);
+
+        System.out.println("title to search for: " + title);
 
         // multiple hits — pick the one with the most votes
         return hits.stream()
                 .max(Comparator.comparingInt(e -> ratings.getOrDefault(e.imdbId(), new int[] { 0 })[0]))
-                .get()
-                .imdbId();
+                .get();
     }
 
     public static List<MovieEntry> getMovieDb(String filePath) {

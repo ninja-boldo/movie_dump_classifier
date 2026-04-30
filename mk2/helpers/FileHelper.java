@@ -5,11 +5,14 @@ import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.HashSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import mk2.helpers.MovieEntry;
 
 public class FileHelper {
 
@@ -31,17 +34,13 @@ public class FileHelper {
         }
     }
 
-    public static String extractTitle(String fileName) {
-        Pattern pattern = Pattern.compile("/[a-zA-Z]+_[a-zA-Z]+/gm", Pattern.CASE_INSENSITIVE);
-        Matcher matcher = pattern.matcher(fileName);
-        boolean matchFound = matcher.find();
-        if (matchFound) {
-            int startIdx = matcher.start();
-            int endIdx = matcher.end();
-
-            return fileName.substring(startIdx, endIdx);
-        }
-        else{
+    public static String extractTitle(Path filePath) {
+        String filename = getFilename(filePath);
+        Pattern pattern = Pattern.compile("^([a-zA-Z_]+?)_\\d{4}-\\d{2}-\\d{2}", Pattern.CASE_INSENSITIVE);
+        Matcher matcher = pattern.matcher(filename);
+        if (matcher.find()) {
+            return matcher.group(1).replace("_", " ").replace(":", "");
+        } else {
             return "";
         }
     }
@@ -52,10 +51,39 @@ public class FileHelper {
         return pathChunks;
     }
 
-    static String getExtension(Path p) {
+    public static String getFilename(Path p) {
         String[] pathChunks = getPathChunks(p);
-        int lastIdx = pathChunks.length - 1;
-        return pathChunks[lastIdx];
+        int pathChunksLen = pathChunks.length;
+        return pathChunks[pathChunksLen - 1];
+    }
+
+    // Fixed: now returns the actual file extension (e.g. ".mp4", ".nfo")
+    public static String getExtension(Path p) {
+        String filename = getFilename(p);
+        int dotIdx = filename.lastIndexOf('.');
+        return dotIdx >= 0 ? filename.substring(dotIdx) : "";
+    }
+
+    public static void renameFile(Path oldFilePath, Path newFilePath) {
+        try {
+            Files.move(oldFilePath, newFilePath, StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    // Fixed: takes extension as parameter instead of hardcoding ".mp4"
+    public static String constructFilename(MovieEntry entry, String extension) {
+        String filename = entry.title() + "[" + entry.imdbId() + "]" + extension;
+        filename = filename.replace(" ", "_");
+        return filename;
+    }
+
+    public static String replaceFilenameInPath(Path oldPath, String newFilename) {
+        String[] pathChunks = getPathChunks(oldPath);
+        int chunkCount = pathChunks.length;
+        pathChunks[chunkCount - 1] = newFilename;
+        return String.join("/", pathChunks);
     }
 
     public static void listAllFiles(Path currentPath, List<Path> allFiles, HashSet<String> extensions)
